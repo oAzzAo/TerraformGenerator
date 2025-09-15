@@ -93,11 +93,10 @@ public abstract class TerraCommand {
 
     protected void syncSendMessage(final @NotNull UUID uuid,
                                    final @NotNull String prefix,
-                                   final @NotNull String message)
-    {
+                                   final @NotNull String message) {
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (p.getUniqueId().equals(uuid)) {
-                p.sendMessage(message);
+                org.terraform.utils.FoliaCompat.runAtPlayer(plugin, p, () -> p.sendMessage(message));
                 break;
             }
         }
@@ -109,14 +108,13 @@ public abstract class TerraCommand {
                                      final @NotNull String message,
                                      int x,
                                      int y,
-                                     int z)
-    {
+                                     int z) {
         TextComponent chatMsg = new TextComponent(message);
         chatMsg.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/tp " + x + " " + y + " " + z));
 
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (p.getUniqueId().equals(uuid)) {
-                p.spigot().sendMessage(chatMsg);
+                org.terraform.utils.FoliaCompat.runAtPlayer(plugin, p, () -> p.spigot().sendMessage(chatMsg));
                 break;
             }
         }

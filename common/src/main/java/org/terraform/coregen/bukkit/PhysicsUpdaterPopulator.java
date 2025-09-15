@@ -16,6 +16,7 @@ import org.terraform.data.SimpleChunkLocation;
 import org.terraform.data.SimpleLocation;
 import org.terraform.main.TerraformGeneratorPlugin;
 import org.terraform.main.config.TConfig;
+import org.terraform.utils.FoliaCompat;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -36,13 +37,10 @@ public class PhysicsUpdaterPopulator extends BlockPopulator implements Listener 
 
         if (!flushIsQueued && cache.size() > TConfig.c.DEVSTUFF_FLUSH_PATCHER_CACHE_FREQUENCY) {
             flushIsQueued = true;
-            new BukkitRunnable() {
-                @Override
-                public void run() {
-                    flushChanges();
-                    flushIsQueued = false;
-                }
-            }.runTask(TerraformGeneratorPlugin.get());
+            FoliaCompat.runGlobal(TerraformGeneratorPlugin.get(), () -> {
+                flushChanges();
+                flushIsQueued = false;
+            });
         }
 
         SimpleChunkLocation scl = new SimpleChunkLocation(world, loc.getX(), loc.getY(), loc.getZ());
@@ -63,26 +61,28 @@ public class PhysicsUpdaterPopulator extends BlockPopulator implements Listener 
         ArrayList<SimpleChunkLocation> locs = new ArrayList<>(cache.keySet());
         for (SimpleChunkLocation scl : locs) {
             World w = Bukkit.getWorld(scl.getWorld());
-            if (w == null) {
-                continue;
-            }
-            if (w.isChunkLoaded(scl.getX(), scl.getZ())) {
+            if (w == null) continue;
+
+            Runnable apply = () -> {
                 Collection<SimpleLocation> changes = cache.remove(scl);
-                if (changes != null) {
-                    for (SimpleLocation entry : changes) {
-                        Block target = w.getBlockAt(entry.getX(), entry.getY(), entry.getZ());
-                        // Set block physics by calling setBlockData
-                        // Note that this should not be used for complex blocks.
-                        BlockData old = target.getBlockData();
-                        TerraformGeneratorPlugin.logger.info("[PhysicsUpdaterPopulator] " + target.getLocation());
-                        target.setType(Material.AIR);
-                        target.setBlockData(old, true);
-                    }
+                if (changes == null) return;
+                for (SimpleLocation entry : changes) {
+                    Block target = w.getBlockAt(entry.getX(), entry.getY(), entry.getZ());
+                    BlockData old = target.getBlockData();
+                    target.setType(Material.AIR);
+                    target.setBlockData(old, true);
                 }
-            }
-            else {
-                // Let the event handler do it
-                w.loadChunk(scl.getX(), scl.getZ());
+            };
+
+            if (FoliaCompat.isFolia()) {
+                FoliaCompat.runRegion(TerraformGeneratorPlugin.get(), w, scl.getX(), scl.getZ(), apply);
+            } else {
+                if (w.isChunkLoaded(scl.getX(), scl.getZ())) {
+                    apply.run();
+                } else {
+                    // Let the event handler do it
+                    w.loadChunk(scl.getX(), scl.getZ());
+                }
             }
         }
     }
@@ -118,17 +118,20 @@ public class PhysicsUpdaterPopulator extends BlockPopulator implements Listener 
             if (!scl.getWorld().equals(event.getWorld().getName())) {
                 continue;
             }
-            Collection<SimpleLocation> changes = cache.remove(scl);
-            if (changes != null) {
-                // TerraformGeneratorPlugin.logger.info("[PhysicsUpdaterPopulator] Detected anomalous generation by NMS on " + scl + ". Running repairs on " + changes.size() + " blocks");
+            Runnable apply = () -> {
+                Collection<SimpleLocation> changes = cache.remove(scl);
+                if (changes == null) return;
                 for (SimpleLocation entry : changes) {
                     Block target = event.getWorld().getBlockAt(entry.getX(), entry.getY(), entry.getZ());
-                    // Set block physics by calling setBlockData
-                    // Note that this should not be used for complex blocks.
                     BlockData old = target.getBlockData();
                     target.setType(Material.AIR);
                     target.setBlockData(old, true);
                 }
+            };
+            if (FoliaCompat.isFolia()) {
+                FoliaCompat.runRegion(TerraformGeneratorPlugin.get(), event.getWorld(), scl.getX(), scl.getZ(), apply);
+            } else {
+                apply.run();
             }
 
             processed++;

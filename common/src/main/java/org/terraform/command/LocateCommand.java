@@ -123,7 +123,7 @@ public class LocateCommand extends TerraCommand implements Listener {
                 syncSendMessage(p, populator, loc);
             }
         };
-        runnable.runTaskAsynchronously(plugin);
+        org.terraform.utils.FoliaCompat.runAsync(plugin, runnable::run);
     }
 
     private void locateSingleMegaChunkStructure(@NotNull Player p, @NotNull SingleMegaChunkStructurePopulator populator)
@@ -149,7 +149,7 @@ public class LocateCommand extends TerraCommand implements Listener {
                 syncSendMessage(p, populator, loc);
             }
         };
-        runnable.runTaskAsynchronously(plugin);
+        org.terraform.utils.FoliaCompat.runAsync(plugin, runnable::run);
     }
 
     private void syncSendMessage(UUID uuid, String msg) {

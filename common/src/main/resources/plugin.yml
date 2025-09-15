@@ -1,7 +1,8 @@
 name: TerraformGenerator
 author: Hex_27
-version: 22.0.0
-api-version: 1.18
+version: 22.1.0
+api-version: 1.20
+folia-supported: true
 description: World Generator
 main: org.terraform.main.TerraformGeneratorPlugin
 load: STARTUP

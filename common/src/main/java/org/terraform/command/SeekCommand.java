@@ -120,7 +120,7 @@ public class SeekCommand extends TerraCommand implements Listener {
                 }
             }
         };
-        runnable.runTaskAsynchronously(plugin);
+        org.terraform.utils.FoliaCompat.runAsync(plugin, runnable::run);
     }
 
     private void generateSingleMegaChunkStructure(@NotNull World w,
@@ -157,7 +157,7 @@ public class SeekCommand extends TerraCommand implements Listener {
                 }
             }
         };
-        runnable.runTaskAsynchronously(plugin);
+        org.terraform.utils.FoliaCompat.runAsync(plugin, runnable::run);
     }
 
     private void syncSendMessage(String message) {

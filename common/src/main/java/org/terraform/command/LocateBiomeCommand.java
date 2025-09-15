@@ -50,13 +50,14 @@ public class LocateBiomeCommand extends TerraCommand {
 
         if (!args.isEmpty()) {
             try {
-                new Task(
+                Task task = new Task(
                         p.getUniqueId(),
                         TerraformWorld.get(p.getWorld()),
                         p.getLocation().getBlockX(),
                         p.getLocation().getBlockZ(),
                         (BiomeBank) this.parseArguments(sender, args).get(0)
-                ).runTaskAsynchronously(TerraformGeneratorPlugin.get());
+                );
+                org.terraform.utils.FoliaCompat.runAsync(TerraformGeneratorPlugin.get(), task::run);
             }
             catch (IllegalArgumentException e) {
                 sender.sendMessage(LangOpt.COMMAND_LOCATEBIOME_INVALIDBIOME.parse());

@@ -14,6 +14,7 @@ import org.jetbrains.annotations.NotNull;
 import org.terraform.data.SimpleChunkLocation;
 import org.terraform.main.TerraformGeneratorPlugin;
 import org.terraform.main.config.TConfig;
+import org.terraform.utils.FoliaCompat;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -36,13 +37,10 @@ public class NativeGeneratorPatcherPopulator extends BlockPopulator implements L
 
         if (!flushIsQueued && cache.size() > TConfig.c.DEVSTUFF_FLUSH_PATCHER_CACHE_FREQUENCY) {
             flushIsQueued = true;
-            new BukkitRunnable() {
-                @Override
-                public void run() {
-                    flushChanges();
-                    flushIsQueued = false;
-                }
-            }.runTask(TerraformGeneratorPlugin.get());
+            FoliaCompat.runGlobal(TerraformGeneratorPlugin.get(), () -> {
+                flushChanges();
+                flushIsQueued = false;
+            });
         }
 
         SimpleChunkLocation scl = new SimpleChunkLocation(world, x, y, z);
@@ -65,24 +63,27 @@ public class NativeGeneratorPatcherPopulator extends BlockPopulator implements L
         ArrayList<SimpleChunkLocation> locs = new ArrayList<>(cache.keySet());
         for (SimpleChunkLocation scl : locs) {
             World w = Bukkit.getWorld(scl.getWorld());
-            if (w == null) {
-                continue;
-            }
-            if (w.isChunkLoaded(scl.getX(), scl.getZ())) {
-                // TerraformGeneratorPlugin.logger.info("[NativeGeneratorPatcher]   - Flushing changes to loaded chunk...");
+            if (w == null) continue;
+
+            Runnable apply = () -> {
                 Collection<Object[]> changes = cache.remove(scl);
-                if (changes != null) {
-                    for (Object[] entry : changes) {
-                        int[] loc = (int[]) entry[0];
-                        BlockData data = (BlockData) entry[1];
-                        w.getBlockAt(loc[0], loc[1], loc[2]).setBlockData(data, false);
-                    }
+                if (changes == null) return;
+                for (Object[] entry : changes) {
+                    int[] loc = (int[]) entry[0];
+                    BlockData data = (BlockData) entry[1];
+                    w.getBlockAt(loc[0], loc[1], loc[2]).setBlockData(data, false);
                 }
-            }
-            else {
-                // Let the event handler do it
-                // TerraformGeneratorPlugin.logger.info("[NativeGeneratorPatcher]   - Loading a chunk to flush changes...");
-                w.loadChunk(scl.getX(), scl.getZ());
+            };
+
+            if (FoliaCompat.isFolia()) {
+                FoliaCompat.runRegion(TerraformGeneratorPlugin.get(), w, scl.getX(), scl.getZ(), apply);
+            } else {
+                if (w.isChunkLoaded(scl.getX(), scl.getZ())) {
+                    apply.run();
+                } else {
+                    // Let the event handler do it
+                    w.loadChunk(scl.getX(), scl.getZ());
+                }
             }
         }
     }
@@ -92,7 +93,6 @@ public class NativeGeneratorPatcherPopulator extends BlockPopulator implements L
         SimpleChunkLocation scl = new SimpleChunkLocation(chunk);
         Collection<Object[]> changes = cache.remove(scl);
         if (changes != null) {
-            // TerraformGeneratorPlugin.logger.info("[NativeGeneratorPatcher] Flushing repairs (" + cache.size() + " chunks), pushed by BlockPopulator");
             for (Object[] entry : changes) {
                 int[] loc = (int[]) entry[0];
                 BlockData data = (BlockData) entry[1];
@@ -106,7 +106,6 @@ public class NativeGeneratorPatcherPopulator extends BlockPopulator implements L
         SimpleChunkLocation scl = new SimpleChunkLocation(event.getChunk());
         Collection<Object[]> changes = cache.remove(scl);
         if (changes != null) {
-            // TerraformGeneratorPlugin.logger.info("[NativeGeneratorPatcher] Flushing repairs for 1 chunk (" + scl.getX() + "," + scl.getZ() + "), pushed by chunkloadevent");
             for (Object[] entry : changes) {
                 int[] loc = (int[]) entry[0];
                 BlockData data = (BlockData) entry[1];
@@ -129,13 +128,19 @@ public class NativeGeneratorPatcherPopulator extends BlockPopulator implements L
             if (!scl.getWorld().equals(event.getWorld().getName())) {
                 continue;
             }
-            Collection<Object[]> changes = cache.get(scl);
-            if (changes != null) {
+            Runnable apply = () -> {
+                Collection<Object[]> changes = cache.get(scl);
+                if (changes == null) return;
                 for (Object[] entry : changes) {
                     int[] loc = (int[]) entry[0];
                     BlockData data = (BlockData) entry[1];
                     event.getWorld().getBlockAt(loc[0], loc[1], loc[2]).setBlockData(data, false);
                 }
+            };
+            if (FoliaCompat.isFolia()) {
+                FoliaCompat.runRegion(TerraformGeneratorPlugin.get(), event.getWorld(), scl.getX(), scl.getZ(), apply);
+            } else {
+                apply.run();
             }
 
             processed++;
