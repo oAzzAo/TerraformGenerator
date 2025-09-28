@@ -12,28 +12,34 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class FoliaCompat {
 
-    private static final boolean FOLIA;
+    private static final boolean HAS_REGION_SCHEDULER;
+    private static final boolean IS_FOLIA_NAME;
 
     static {
-        boolean foliaDetected;
+        boolean regionApisPresent;
+        boolean foliaName;
         try {
             // Class only present in Folia/Paper threaded regions builds
             Class.forName("io.papermc.paper.threadedregions.scheduler.RegionScheduler");
-            foliaDetected = Bukkit.getServer() != null && "Folia".equalsIgnoreCase(Bukkit.getName());
+            regionApisPresent = true;
+            foliaName = Bukkit.getServer() != null && "Folia".equalsIgnoreCase(Bukkit.getName());
         } catch (Throwable t) {
-            foliaDetected = false;
+            regionApisPresent = false;
+            foliaName = false;
         }
-        FOLIA = foliaDetected;
+        HAS_REGION_SCHEDULER = regionApisPresent;
+        IS_FOLIA_NAME = foliaName;
     }
 
     private FoliaCompat() {}
 
     public static boolean isFolia() {
-        return FOLIA;
+        // Historical name, but treat any server with region schedulers as "Folia-like"
+        return HAS_REGION_SCHEDULER || IS_FOLIA_NAME;
     }
 
     public static void runGlobal(@NotNull Plugin plugin, @NotNull Runnable task) {
-        if (FOLIA) {
+        if (HAS_REGION_SCHEDULER) {
             try {
                 Object server = Bukkit.getServer();
                 var m = server.getClass().getMethod("getGlobalRegionScheduler");
@@ -47,7 +53,7 @@ public final class FoliaCompat {
     }
 
     public static void runGlobalLater(@NotNull Plugin plugin, long delayTicks, @NotNull Runnable task) {
-        if (FOLIA) {
+        if (HAS_REGION_SCHEDULER) {
             try {
                 Object server = Bukkit.getServer();
                 var m = server.getClass().getMethod("getGlobalRegionScheduler");
@@ -75,7 +81,7 @@ public final class FoliaCompat {
     }
 
     public static void runRegion(@NotNull Plugin plugin, @NotNull World world, int chunkX, int chunkZ, @NotNull Runnable task) {
-        if (FOLIA) {
+        if (HAS_REGION_SCHEDULER) {
             try {
                 Object server = Bukkit.getServer();
                 var m = server.getClass().getMethod("getRegionScheduler");
